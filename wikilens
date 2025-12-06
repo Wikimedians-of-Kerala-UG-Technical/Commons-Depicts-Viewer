@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WikiLens | Visual Knowledge</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      /* THEME VARIABLES */
+      --bg-deep: #020617;
+      --sidebar-width: 250px;
+      --primary: #6366f1;
+      --secondary: #ec4899;
+      --glass-surface: rgba(15, 23, 42, 0.6);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --card-bg: rgba(30, 41, 59, 0.4);
+      --input-bg: rgba(15, 23, 42, 0.6);
+    }
+
+    body.light-mode {
+      --bg-deep: #f8fafc;
+      --glass-surface: rgba(255, 255, 255, 0.9);
+      --glass-border: rgba(0, 0, 0, 0.08);
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --card-bg: #ffffff;
+      --input-bg: #ffffff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0; font-family: 'Inter', sans-serif;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      height: 100vh; display: flex; overflow: hidden;
+      font-size: 14px; transition: background 0.3s;
+    }
+
+    /* --- SIDEBAR --- */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--glass-surface);
+      border-right: 1px solid var(--glass-border);
+      display: flex; flex-direction: column; padding: 1.5rem;
+      z-index: 50; backdrop-filter: blur(12px);
+      transition: width 0.3s ease;
+    }
+    
+    body.sidebar-closed .sidebar { width: 70px; padding: 1.5rem 0.5rem; align-items: center; }
+    body.sidebar-closed .brand-text, body.sidebar-closed .nav-text { display: none; }
+
+    .brand {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 2.5rem;
+      font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 1.4rem;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 12px; padding: 12px;
+      border-radius: 10px; color: var(--text-muted); cursor: pointer;
+      transition: 0.2s; margin-bottom: 6px; font-weight: 500; white-space: nowrap;
+    }
+    .nav-item:hover, .nav-item.active { background: rgba(99, 102, 241, 0.1); color: var(--primary); }
+    .nav-item svg { width: 20px; height: 20px; min-width: 20px; }
+
+    /* --- MAIN --- */
+    .main-content { flex: 1; display: flex; flex-direction: column; position: relative; }
+
+    .top-bar {
+      height: 60px; padding: 0 2rem; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .icon-btn {
+      background: transparent; border: 1px solid var(--glass-border); color: var(--text-muted);
+      width: 34px; height: 34px; border-radius: 8px; cursor: pointer; display: grid; place-items: center;
+    }
+    .icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* Scroll Area */
+    .view-area { flex: 1; overflow-y: auto; padding: 2rem; position: relative; }
+
+    .section { display: none; animation: fadeIn 0.4s ease; }
+    .section.active { display: block; }
+
+    /* HERO SEARCH */
+    .hero-box { max-width: 700px; margin: 4rem auto; text-align: center; transition: margin 0.3s; }
+    
+    h1.hero-title { 
+        font-family: 'Outfit'; font-size: 4rem; margin: 0 0 0.5rem 0; 
+        background: linear-gradient(135deg, var(--text-main), var(--text-muted));
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1.1;
+    }
+    
+    .search-ui {
+      background: var(--input-bg); border: 1px solid var(--glass-border);
+      border-radius: 100px; padding: 6px 6px 6px 20px; display: flex; gap: 10px; align-items: center;
+      box-shadow: 0 20px 40px -10px rgba(0,0,0,0.3); position: relative;
+      margin-top: 2rem;
+    }
+    .search-input {
+      flex: 1; background: transparent; border: none; color: var(--text-main);
+      font-size: 1.1rem; padding: 10px 0; outline: none;
+    }
+    
+    .search-btn {
+      background: linear-gradient(135deg, var(--primary), var(--secondary)); 
+      color: white; border: none; width: 48px; height: 48px; border-radius: 50%;
+      cursor: pointer; display: grid; place-items: center; transition: transform 0.2s;
+    }
+    .search-btn:hover { transform: scale(1.05); }
+    .search-btn svg { width: 20px; height: 20px; stroke-width: 2.5; }
+
+    /* TRENDING PILLS */
+    .trending { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 2rem; }
+    .trend-pill {
+      background: var(--glass-surface); border: 1px solid var(--glass-border);
+      padding: 8px 16px; border-radius: 50px; color: var(--text-muted); font-size: 0.9rem;
+      cursor: pointer; transition: all 0.2s; font-weight: 500;
+    }
+    .trend-pill:hover { border-color: var(--primary); color: var(--primary); background: rgba(99, 102, 241, 0.1); }
+
+    /* RESULTS & GALLERY */
+    .results-header {
+      border-bottom: 1px solid var(--glass-border); padding-bottom: 10px; margin-bottom: 20px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    
+    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.5rem; }
+    
+    .card {
+      background: var(--card-bg); border: 1px solid var(--glass-border);
+      border-radius: 12px; overflow: hidden; transition: 0.3s; position: relative;
+      display: flex; flex-direction: column;
+    }
+    .card:hover { transform: translateY(-5px); border-color: var(--primary); }
+    
+    .thumb { height: 180px; width: 100%; object-fit: cover; background: #000; }
+    
+    .card-meta { padding: 1rem; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .card-title { font-weight: 600; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-main); }
+    
+    .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag { font-size: 0.7rem; background: rgba(99,102,241,0.1); color: var(--primary); padding: 3px 8px; border-radius: 4px; }
+
+    /* ACTION BUTTONS (Download & Meta) */
+    .card-actions {
+      margin-top: auto; padding-top: 10px; border-top: 1px solid var(--glass-border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    
+    .meta-btn {
+      background: transparent; border: none; color: var(--text-muted); cursor: pointer; padding: 6px; border-radius: 6px; transition: 0.2s;
+    }
+    .meta-btn:hover { background: rgba(255,255,255,0.1); color: var(--text-main); }
+
+    /* Download Dropdown */
+    .dl-wrapper { position: relative; }
+    .dl-trigger {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: white; border: none; padding: 6px 14px; border-radius: 6px;
+      font-size: 0.8rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;
+    }
+    .dl-menu {
+      position: absolute; bottom: 100%; right: 0; margin-bottom: 5px;
+      background: #0f172a; border: 1px solid var(--glass-border); border-radius: 8px;
+      width: 140px; display: none; overflow: hidden; z-index: 10;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .dl-menu.active { display: block; animation: fadeIn 0.2s; }
+    
+    .dl-item {
+      display: block; padding: 10px 12px; color: var(--text-muted); text-decoration: none; font-size: 0.8rem;
+      transition: 0.2s; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .dl-item:hover { background: var(--primary); color: white; }
+
+    /* MODAL */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); display: none; z-index: 200; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal-content { background: #0f172a; border: 1px solid var(--glass-border); padding: 2rem; border-radius: 16px; width: 90%; max-width: 500px; box-shadow: 0 25px 50px rgba(0,0,0,0.5); }
+    .meta-row { display: flex; justify-content: space-between; border-bottom: 1px solid var(--glass-border); padding: 10px 0; }
+    .meta-label { color: var(--text-muted); font-size: 0.85rem; }
+    .meta-val { color: var(--text-main); font-weight: 500; text-align: right; max-width: 60%; }
+
+    /* QUARRY UPLOAD */
+    .upload-zone { border: 2px dashed var(--glass-border); border-radius: 16px; padding: 3rem; text-align: center; background: rgba(255,255,255,0.02); cursor: pointer; position: relative; }
+    .upload-zone:hover { border-color: var(--primary); background: rgba(99,102,241,0.05); }
+    .upload-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    
+    /* ANALYTICS TABLE */
+    .table-container { overflow-x: auto; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--card-bg); margin-top: 2rem; }
+    .quarry-table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    .quarry-table th { text-align: left; padding: 16px; background: rgba(0,0,0,0.2); color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; border-bottom: 1px solid var(--glass-border); }
+    .quarry-table td { padding: 16px; border-bottom: 1px solid var(--glass-border); color: var(--text-main); }
+
+    /* AUTOCOMPLETE */
+    .suggestions { position: absolute; top: 120%; left: 0; right: 0; background: #0f172a; border: 1px solid var(--glass-border); border-radius: 16px; overflow: hidden; display: none; z-index: 99; box-shadow: 0 25px 50px rgba(0,0,0,0.5); }
+    .s-item { padding: 12px 20px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .s-item:hover { background: rgba(99,102,241,0.2); }
+
+    @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+  </style>
+</head>
+<body>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 2l9 4.9V17L12 22 3 17V6.9l9-4.9z"/></svg>
+      <span class="brand-text">WikiLens</span>
+    </div>
+    
+    <div class="nav-item active" onclick="showSection('search')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span class="nav-text">Search Engine</span>
+    </div>
+    <div class="nav-item" onclick="showSection('quarry')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/></svg>
+      <span class="nav-text">Quarry Analytics</span>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <div class="top-bar">
+      <button class="icon-btn" onclick="document.body.classList.toggle('sidebar-closed')">☰</button>
+      <button class="icon-btn" onclick="document.body.classList.toggle('light-mode')">◑</button>
+    </div>
+
+    <div class="view-area">
+      
+      <div id="search" class="section active">
+        <div class="hero-box">
+          <h1 class="hero-title">WikiLens</h1>
+          <p style="color:var(--text-muted); font-size:1.1rem;">Semantic Visual Knowledge Engine</p>
+          
+          <div class="search-ui">
+            <input type="text" class="search-input" id="searchInput" placeholder="Search concepts (e.g. 'Gateway of India')..." autocomplete="off">
+            <button class="search-btn" id="searchBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </button>
+            <div class="suggestions" id="sugBox"></div>
+          </div>
+
+          <div class="trending">
+            <div class="trend-pill" onclick="quickSearch('Q146','Cat')">🐱 Cat</div>
+            <div class="trend-pill" onclick="quickSearch('Q2','Earth')">🌍 Earth</div>
+            <div class="trend-pill" onclick="quickSearch('Q11446','Ship')">🚢 Ship</div>
+            <div class="trend-pill" onclick="quickSearch('Q5','Human')">👤 Human</div>
+            <div class="trend-pill" onclick="quickSearch('Q8041','Flag')">🏁 Flag</div>
+          </div>
+        </div>
+
+        <div id="resultsArea" style="display:none;">
+          <div class="results-header">
+            <h3 style="margin:0;">Results: <span id="resLabel" style="color:var(--primary)"></span></h3>
+            <button onclick="clearSearch()" style="background:none; border:none; color:var(--text-muted); cursor:pointer;">Clear ✕</button>
+          </div>
+          <div class="gallery" id="gallery"></div>
+        </div>
+      </div>
+
+      <div id="quarry" class="section">
+        <h1>Quarry Analytics</h1>
+        <p style="color:var(--text-muted); max-width:600px; margin-bottom:2rem;">
+          Upload a <strong>Quarry JSON</strong> file to generate interactive data tables.
+        </p>
+
+        <div class="upload-zone">
+          <input type="file" id="fileInput" class="upload-input" accept=".json">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.5" style="margin-bottom:1rem;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <h3 style="margin:0;">Click or Drag JSON file</h3>
+        </div>
+
+        <div id="analyticsView" style="display:none;">
+          <div style="margin-top:2rem; display:flex; justify-content:space-between;">
+             <h3>Data Preview</h3>
+             <span class="tag" id="rowCountTag" style="font-size:0.9rem;">0 Rows</span>
+          </div>
+          <div class="table-container">
+            <table class="quarry-table">
+              <thead id="qHead"></thead>
+              <tbody id="qBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="metaModal">
+    <div class="modal-content">
+      <div style="display:flex; justify-content:space-between; margin-bottom:1.5rem;">
+        <h3 style="margin:0;" id="modalTitle">File Details</h3>
+        <button onclick="closeModal()" style="background:none; border:none; color:white; cursor:pointer;">✕</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+<script>
+  // CONFIG
+  const API_WD = "https://www.wikidata.org/w/api.php";
+  const API_COMMONS = "https://commons.wikimedia.org/w/api.php";
+
+  // NAV
+  function showSection(id) {
+    document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    if(id === 'search') document.querySelectorAll('.nav-item')[0].classList.add('active');
+    if(id === 'quarry') document.querySelectorAll('.nav-item')[1].classList.add('active');
+  }
+
+  // SEARCH LOGIC
+  const searchInput = document.getElementById('searchInput');
+  const searchBtn = document.getElementById('searchBtn');
+  const sugBox = document.getElementById('sugBox');
+  let debounce;
+
+  searchInput.addEventListener('input', (e) => {
+    clearTimeout(debounce);
+    const term = e.target.value.trim();
+    if(term.length < 2) { sugBox.style.display = 'none'; return; }
+    
+    debounce = setTimeout(async () => {
+      const url = `${API_WD}?action=wbsearchentities&search=${term}&language=en&format=json&origin=*&limit=5`;
+      const res = await fetch(url);
+      const data = await res.json();
+      
+      sugBox.innerHTML = '';
+      if(data.search && data.search.length > 0){
+          data.search.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 's-item';
+            div.innerHTML = `<strong>${item.label}</strong> <span style="opacity:0.6; font-size:0.8em">${item.description || ''}</span>`;
+            div.onclick = () => { 
+                searchInput.value = item.label; 
+                runSearch(item.id, item.label); 
+                sugBox.style.display = 'none'; 
+            };
+            sugBox.appendChild(div);
+          });
+          sugBox.style.display = 'block';
+      }
+    }, 300);
+  });
+
+  async function handleManualSearch() {
+      const term = searchInput.value.trim();
+      if(!term) return;
+      sugBox.style.display = 'none';
+      const url = `${API_WD}?action=wbsearchentities&search=${term}&language=en&format=json&origin=*&limit=5`;
+      try {
+          const res = await fetch(url);
+          const data = await res.json();
+          if(data.search && data.search.length > 0) {
+              let bestMatch = data.search.find(item => item.label.toLowerCase() === term.toLowerCase()) || data.search[0];
+              runSearch(bestMatch.id, bestMatch.label);
+          } else { alert("No concept found."); }
+      } catch(e) { console.error(e); }
+  }
+
+  searchBtn.addEventListener('click', handleManualSearch);
+  searchInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') handleManualSearch(); });
+
+  function clearSearch() {
+      document.getElementById('resultsArea').style.display = 'none';
+      searchInput.value = '';
+      document.querySelector('.hero-box').style.marginTop = '4rem';
+  }
+
+  async function runSearch(qid, label) {
+    document.querySelector('.hero-box').style.marginTop = '0';
+    document.getElementById('resultsArea').style.display = 'block';
+    document.getElementById('resLabel').innerText = `${label} (${qid})`;
+    const gallery = document.getElementById('gallery');
+    gallery.innerHTML = '<div style="color:var(--text-muted)">Scanning Commons...</div>';
+
+    const url = `${API_COMMONS}?action=query&format=json&origin=*&generator=search&gsrsearch=haswbstatement:P180=${qid}&gsrnamespace=6&gsrlimit=24&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=400`;
+    
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      gallery.innerHTML = '';
+
+      if(!data.query) { gallery.innerHTML = 'No results found.'; return; }
+
+      Object.values(data.query.pages).forEach(page => {
+        const info = page.imageinfo[0];
+        const meta = info.extmetadata;
+        const card = document.createElement('div');
+        card.className = 'card';
+        
+        // Prepare Metadata
+        card.dataset.meta = JSON.stringify({
+            title: page.title.replace('File:', ''),
+            author: meta.Artist ? meta.Artist.value.replace(/<[^>]*>?/gm, '') : 'Unknown',
+            license: meta.LicenseShortName ? meta.LicenseShortName.value : 'Unknown',
+            date: meta.DateTimeOriginal ? meta.DateTimeOriginal.value : 'Unknown',
+            desc: meta.ImageDescription ? meta.ImageDescription.value.replace(/<[^>]*>?/gm, '').substring(0,100)+'...' : 'No description'
+        });
+
+        // Generate Links
+        const original = info.url;
+        // Construct approximate resolutions based on Commons logic
+        const p240 = info.thumburl.replace(/\/\d+px-/, '/426px-');
+        const p720 = info.thumburl.replace(/\/\d+px-/, '/1280px-');
+        const p1080 = info.thumburl.replace(/\/\d+px-/, '/1920px-');
+        
+        card.innerHTML = `
+          <a href="${info.descriptionurl}" target="_blank">
+            <img src="${info.thumburl}" class="thumb" loading="lazy">
+          </a>
+          <div class="card-meta">
+              <div class="card-title">${page.title.replace('File:', '')}</div>
+              <div class="tags">
+                  <span class="tag">P180 Verified</span>
+                  <span class="tag">${qid}</span>
+              </div>
+              <div class="card-actions">
+                  <button class="meta-btn" onclick="openMeta(this)" title="View Metadata">
+                      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                  </button>
+                  <div class="dl-wrapper">
+                      <button class="dl-trigger" onclick="toggleDlMenu(this)">
+                          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                          Download
+                      </button>
+                      <div class="dl-menu">
+                          <div class="dl-item" onclick="downloadImage('${p240}', '${page.title}_240p.jpg')">240p</div>
+                          <div class="dl-item" onclick="downloadImage('${p720}', '${page.title}_720p.jpg')">720p</div>
+                          <div class="dl-item" onclick="downloadImage('${p1080}', '${page.title}_1080p.jpg')">1080p</div>
+                          <div class="dl-item" onclick="downloadImage('${original}', '${page.title}')">Original</div>
+                      </div>
+                  </div>
+              </div>
+          </div>
+        `;
+        gallery.appendChild(card);
+      });
+    } catch(err) { gallery.innerHTML = 'Error fetching data.'; }
+  }
+
+  function quickSearch(qid, label) { searchInput.value = label; runSearch(qid, label); }
+
+  // DOWNLOAD TOGGLE
+  function toggleDlMenu(btn) {
+      const menu = btn.nextElementSibling;
+      // Close all others
+      document.querySelectorAll('.dl-menu').forEach(el => {
+          if (el !== menu) el.classList.remove('active');
+      });
+      menu.classList.toggle('active');
+  }
+
+  // FORCE DOWNLOAD LOGIC
+  async function downloadImage(url, filename) {
+      try {
+          const response = await fetch(url);
+          const blob = await response.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(blobUrl);
+      } catch (e) {
+          // Fallback
+          window.open(url, '_blank');
+      }
+  }
+
+  // Close menus when clicking outside
+  document.addEventListener('click', function(e) {
+      if (!e.target.closest('.dl-wrapper')) {
+          document.querySelectorAll('.dl-menu').forEach(el => el.classList.remove('active'));
+      }
+  });
+
+  // MODAL LOGIC
+  function openMeta(btn) {
+      const data = JSON.parse(btn.closest('.card').dataset.meta);
+      document.getElementById('modalBody').innerHTML = `
+        <div class="meta-row"><span class="meta-label">Title</span><span class="meta-val">${data.title}</span></div>
+        <div class="meta-row"><span class="meta-label">Author</span><span class="meta-val">${data.author}</span></div>
+        <div class="meta-row"><span class="meta-label">License</span><span class="meta-val">${data.license}</span></div>
+        <div class="meta-row"><span class="meta-label">Date</span><span class="meta-val">${data.date}</span></div>
+        <div style="margin-top:10px; color:var(--text-muted); font-size:0.9rem;">${data.desc}</div>
+      `;
+      document.getElementById('metaModal').classList.add('open');
+  }
+  function closeModal() { document.getElementById('metaModal').classList.remove('open'); }
+  document.getElementById('metaModal').addEventListener('click', e => { if(e.target.id === 'metaModal') closeModal(); });
+
+  // QUARRY LOGIC
+  document.getElementById('fileInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+          try {
+              const json = JSON.parse(evt.target.result);
+              renderQuarry(json);
+          } catch(err) { alert("Invalid JSON"); }
+      };
+      reader.readAsText(file);
+  });
+
+  function renderQuarry(data) {
+      if(!data.headers || !data.rows) { alert("Invalid Quarry Format"); return; }
+      
+      const thead = document.getElementById('qHead');
+      const tbody = document.getElementById('qBody');
+      
+      let headHtml = '<tr>';
+      data.headers.forEach(h => headHtml += `<th>${h}</th>`);
+      thead.innerHTML = headHtml + '</tr>';
+      
+      tbody.innerHTML = '';
+      data.rows.slice(0,100).forEach(row => {
+          let tr = document.createElement('tr');
+          row.forEach(cell => {
+              let td = document.createElement('td');
+              td.innerText = cell;
+              tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+      });
+      
+      document.getElementById('rowCountTag').innerText = `${data.rows.length} Rows Loaded`;
+      document.getElementById('analyticsView').style.display = 'block';
+  }
+</script>
+</body>
+</html>
