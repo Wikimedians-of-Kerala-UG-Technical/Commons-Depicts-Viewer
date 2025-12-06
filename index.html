@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wikimedia Commons Explorer</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            /* Ocean Teal Color Palette - HSL Format */
+            --primary: 194 43% 37%;           /* Ocean Teal #367588 */
+            --primary-light: 194 43% 50%;     /* Lighter Teal */
+            --primary-dark: 187 35% 25%;      /* Dark Ocean Teal */
+            --accent: 195 100% 53%;           /* Bright Blue Accent */
+            --accent-glow: 176 100% 50%;      /* Turquoise Glow */
+            
+            --background: 210 30% 96%;        /* Soft Light Gray */
+            --surface: 0 0% 100%;             /* White */
+            --foreground: 210 20% 15%;        /* Dark Text */
+            --muted: 210 15% 60%;             /* Muted Text */
+            --border: 210 20% 85%;            /* Subtle Border */
+            
+            /* Glassmorphism Effects */
+            --glass-bg: rgba(255, 255, 255, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.3);
+            --glass-shadow: 0 8px 32px rgba(31, 38, 135, 0.15);
+            --glass-blur: blur(12px);
+            
+            /* Shadows */
+            --shadow-sm: 0 2px 8px rgba(54, 117, 136, 0.08);
+            --shadow-md: 0 4px 16px rgba(54, 117, 136, 0.12);
+            --shadow-lg: 0 8px 32px rgba(54, 117, 136, 0.18);
+            --shadow-glow: 0 0 40px rgba(0, 180, 216, 0.2);
+            
+            /* Transitions */
+            --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-slow: 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, 
+                hsl(var(--background)) 0%, 
+                hsl(194, 40%, 92%) 50%,
+                hsl(var(--background)) 100%);
+            color: hsl(var(--foreground));
+            min-height: 100vh;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        
+
+        /* Background Pattern */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                radial-gradient(circle at 20% 20%, hsla(var(--primary), 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, hsla(var(--accent), 0.05) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        header {
+            padding: 32px 0;
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        h1 {
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 700;
+            background: linear-gradient(135deg, 
+                hsl(var(--primary)) 0%, 
+                hsl(var(--accent)) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 12px;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            font-size: 1.125rem;
+            color: hsl(var(--muted));
+            font-weight: 400;
+        }
+
+        /* Search Section */
+        .search-section {
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 32px;
+            margin-bottom: 32px;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .search-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .search-input-wrapper {
+            flex: 1;
+            min-width: 250px;
+            position: relative;
+        }
+
+        .search-input-wrapper i {
+            position: absolute;
+            left: 18px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: hsl(var(--muted));
+            font-size: 1.125rem;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 16px 20px 16px 50px;
+            border: 2px solid hsl(var(--border));
+            border-radius: 16px;
+            font-size: 1rem;
+            font-family: inherit;
+            background: hsl(var(--surface));
+            color: hsl(var(--foreground));
+            transition: all var(--transition);
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: hsl(var(--primary));
+            box-shadow: 0 0 0 4px hsla(var(--primary), 0.1);
+        }
+
+        select {
+            padding: 16px 40px 16px 20px;
+            border: 2px solid hsl(var(--border));
+            border-radius: 16px;
+            font-size: 0.9375rem;
+            font-family: inherit;
+            background: hsl(var(--surface)) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") no-repeat right 12px center;
+            background-size: 20px;
+            appearance: none;
+            cursor: pointer;
+            color: hsl(var(--foreground));
+            transition: all var(--transition);
+        }
+
+        select:hover {
+            border-color: hsl(var(--primary-light));
+        }
+
+        select:focus {
+            outline: none;
+            border-color: hsl(var(--primary));
+            box-shadow: 0 0 0 4px hsla(var(--primary), 0.1);
+        }
+
+        button {
+            padding: 16px 32px;
+            background: linear-gradient(135deg, 
+                hsl(var(--primary)) 0%, 
+                hsl(var(--primary-light)) 100%);
+            color: white;
+            border: none;
+            border-radius: 16px;
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all var(--transition);
+            box-shadow: var(--shadow-md);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg), var(--shadow-glow);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* View Toggle */
+        .view-toggle {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .view-btn {
+            padding: 12px 24px;
+            background: hsl(var(--surface));
+            color: hsl(var(--foreground));
+            border: 2px solid hsl(var(--border));
+            border-radius: 12px;
+            font-size: 0.9375rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        .view-btn.active {
+            background: linear-gradient(135deg, 
+                hsl(var(--primary)) 0%, 
+                hsl(var(--primary-light)) 100%);
+            color: white;
+            border-color: transparent;
+            box-shadow: var(--shadow-md);
+        }
+
+        .view-btn:hover:not(.active) {
+            border-color: hsl(var(--primary));
+        }
+
+        /* Content Layout */
+        .content-wrapper {
+            display: flex;
+            gap: 24px;
+            margin-bottom: 48px;
+        }
+
+        .gallery-container {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .map-container {
+            width: 400px;
+            position: sticky;
+            top: 24px;
+            height: calc(100vh - 100px);
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .map-header {
+            padding: 20px;
+            background: linear-gradient(135deg, 
+                hsl(var(--primary)) 0%, 
+                hsl(var(--primary-light)) 100%);
+            color: white;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #map {
+            height: calc(100% - 60px);
+            width: 100%;
+        }
+
+        /* Results Info */
+        .results-info {
+            padding: 20px;
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .results-count {
+            font-weight: 600;
+            color: hsl(var(--primary));
+            font-size: 1.125rem;
+        }
+
+        /* Gallery Grid */
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 24px;
+            margin-bottom: 48px;
+        }
+
+        .gallery-item {
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            overflow: hidden;
+            transition: all var(--transition);
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+        }
+
+        .gallery-item:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--shadow-lg), var(--shadow-glow);
+            border-color: hsl(var(--primary-light));
+        }
+
+        .gallery-item-image {
+            width: 100%;
+            height: 220px;
+            object-fit: cover;
+            background: linear-gradient(135deg, 
+                hsl(var(--border)) 0%, 
+                hsl(210, 20%, 90%) 100%);
+        }
+
+        .gallery-item-content {
+            padding: 20px;
+        }
+
+        .gallery-item-title {
+            font-size: 0.9375rem;
+            font-weight: 600;
+            color: hsl(var(--foreground));
+            margin-bottom: 12px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            line-height: 1.4;
+        }
+
+        .gallery-item-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .meta-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            background: hsla(var(--primary), 0.1);
+            color: hsl(var(--primary));
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .meta-badge i {
+            font-size: 0.875rem;
+        }
+
+        .depicts-list {
+            font-size: 0.8125rem;
+            color: hsl(var(--muted));
+            margin-bottom: 16px;
+            line-height: 1.5;
+            max-height: 3em;
+            overflow: hidden;
+        }
+
+        .view-details-btn {
+            width: 100%;
+            padding: 10px;
+            background: linear-gradient(135deg, 
+                hsl(var(--primary)) 0%, 
+                hsl(var(--primary-light)) 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        .view-details-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: hsl(var(--surface));
+            border-radius: 24px;
+            max-width: 900px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(40px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            color: hsl(var(--foreground));
+            transition: all var(--transition);
+            z-index: 10;
+            box-shadow: var(--shadow-md);
+        }
+
+        .modal-close:hover {
+            background: white;
+            transform: rotate(90deg) scale(1.1);
+        }
+
+        .modal-media {
+            width: 100%;
+            max-height: 500px;
+            object-fit: contain;
+            background: hsl(var(--background));
+            border-radius: 24px 24px 0 0;
+        }
+
+        .modal-body {
+            padding: 32px;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: hsl(var(--foreground));
+            margin-bottom: 20px;
+        }
+
+        .modal-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .modal-meta-item {
+            padding: 16px;
+            background: hsl(var(--background));
+            border-radius: 12px;
+        }
+
+        .modal-meta-label {
+            font-size: 0.75rem;
+            color: hsl(var(--muted));
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        .modal-meta-value {
+            font-size: 0.9375rem;
+            color: hsl(var(--foreground));
+            font-weight: 600;
+        }
+
+        .modal-section {
+            margin-bottom: 24px;
+        }
+
+        .modal-section-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: hsl(var(--foreground));
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .modal-section-content {
+            font-size: 0.9375rem;
+            color: hsl(var(--muted));
+            line-height: 1.6;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .modal-btn {
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+
+        .modal-btn-primary {
+            background: linear-gradient(135deg, 
+                hsl(var(--primary)) 0%, 
+                hsl(var(--primary-light)) 100%);
+            color: white;
+            border: none;
+        }
+
+        .modal-btn-secondary {
+            background: hsl(var(--surface));
+            color: hsl(var(--primary));
+            border: 2px solid hsl(var(--primary));
+        }
+
+        .modal-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        /* Loading State */
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 24px;
+            border: 4px solid hsl(var(--border));
+            border-top-color: hsl(var(--primary));
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 1.125rem;
+            color: hsl(var(--muted));
+            font-weight: 500;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            color: hsl(var(--muted));
+            margin-bottom: 24px;
+            opacity: 0.5;
+        }
+
+        .empty-state-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: hsl(var(--foreground));
+            margin-bottom: 12px;
+        }
+
+        .empty-state-text {
+            font-size: 1rem;
+            color: hsl(var(--muted));
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1200px) {
+            .map-container {
+                width: 350px;
+            }
+        }
+
+        @media (max-width: 992px) {
+            .content-wrapper {
+                flex-direction: column;
+            }
+
+            .map-container {
+                width: 100%;
+                height: 400px;
+                position: relative;
+                top: 0;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .search-container {
+                flex-direction: column;
+            }
+
+            .search-input-wrapper {
+                width: 100%;
+            }
+
+            select, button {
+                width: 100%;
+            }
+
+            .gallery {
+                grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+                gap: 16px;
+            }
+
+            .modal-content {
+                margin: 0;
+                max-height: 100vh;
+                border-radius: 0;
+            }
+
+            .modal-body {
+                padding: 24px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .gallery {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 2rem;
+            }
+
+            .subtitle {
+                font-size: 1rem;
+            }
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: hsl(var(--background));
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: hsl(var(--border));
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: hsl(var(--muted));
+        }
+
+        /* Leaflet Custom Styles */
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .leaflet-popup-content {
+            margin: 12px;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .map-popup-thumb {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        .map-popup-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: hsl(var(--foreground));
+            margin-bottom: 4px;
+        }
+
+        .map-popup-coords {
+            font-size: 0.75rem;
+            color: hsl(var(--muted));
+        }
+
+        /* Contributors Button & Panel – Fixed & Clean */
+.contributors-toggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1001;
+}
+
+#contributorsBtn {
+    width: 52px;
+    height: 52px;
+    background: hsla(var(--primary), 0.95);
+    color: rgb(54, 101, 135);
+    border: none;
+    border-radius: 50%;
+    font-size: 1.4rem;
+    cursor: pointer;
+    box-shadow: var(--shadow-lg);
+    transition: all var(--transition);
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#contributorsBtn:hover {
+    transform: scale(1.12);
+    background: hsl(var(--primary));
+    box-shadow: var(--shadow-glow);
+}
+
+.contributors-panel {
+    position: absolute;
+    top: 70px;
+    right: 0;
+    width: 290px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: all var(--transition-slow);
+}
+
+.contributors-panel.active {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.contributors-header {
+    padding: 16px 20px;
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+    color: rgb(255, 255, 255);
+    font-weight: 600;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.contributors-close {
+    background: none;
+    border: none;
+    color: white;
+    font-size: 1.3rem;
+    cursor: pointer;
+    padding: 4px;
+}
+
+.contributors-list {
+    list-style: none;
+    padding: 12px 0;
+    margin: 0;
+}
+
+.contributors-list li {
+    padding: 10px 24px;
+}
+
+.contributors-list a {
+    color: hsl(var(--foreground));
+    text-decoration: none;
+    font-weight: 500;
+    transition: color var(--transition);
+}
+
+.contributors-list a:hover {
+    color: hsl(var(--primary));
+}
+
+.contributors-footer {
+    padding: 14px 20px;
+    font-size: 0.85rem;
+    color: hsl(var(--muted));
+    text-align: center;
+    background: hsla(var(--primary), 0.04);
+    border-top: 1px solid var(--glass-border);
+}
+    </style>
+</head>
+<body>
+<!-- Contributors Hamburger Button -->
+<div class="contributors-toggle">
+    <button id="contributorsBtn" aria-label="Contributors">
+        <i class="fas fa-users"></i>
+    </button>
+
+    <div class="contributors-panel" id="contributorsPanel">
+        <div class="contributors-header">
+            <i class="fas fa-users"></i> Contributors
+            <button class="contributors-close" id="contributorsClose">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <ul class="contributors-list">
+            <li><a href="https://www.mediawiki.org/wiki/User:Don_Shaji" target="_blank" rel="noopener">Don Shaji</a></li>
+            <li><a href="https://www.mediawiki.org/wiki/User:Amy9895" target="_blank" rel="noopener">Amy Mariya</a></li>
+            <li><a href="https://www.mediawiki.org/wiki/User:Devika_Sanoj" target="_blank" rel="noopener">Devika Sanoj</a></li>
+            <li><a href="https://www.mediawiki.org/wiki/User:Sonat.j" target="_blank" rel="noopener">Sonat Joseph</a></li>
+        </ul>
+        <div class="contributors-footer">
+            Thank you for exploring Wikimedia Commons!
+        </div>
+    </div>
+</div>
+
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-images"></i> Wikimedia Commons Explorer</h1>
+            <p class="subtitle">Discover millions of freely usable media files</p>
+        </header>
+
+        <!-- Search Section -->
+        <div class="search-section">
+            <div class="search-container">
+                <div class="search-input-wrapper">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="searchInput" placeholder="Search for images, videos, audio..." value="nature">
+                </div>
+                
+                <select id="fileTypeFilter">
+                    <option value="all">All Types</option>
+                    <option value="image">Images</option>
+                    <option value="video">Videos</option>
+                    <option value="audio">Audio</option>
+                    <option value="other">Other</option>
+                </select>
+                
+                <select id="sortOrder">
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="largest">Largest File</option>
+                    <option value="smallest">Smallest File</option>
+                </select>
+                
+                <button id="searchBtn">
+                    <i class="fas fa-search"></i>
+                    Search
+                </button>
+            </div>
+        </div>
+
+        <!-- View Toggle -->
+        <div class="view-toggle">
+            <button class="view-btn active" data-view="split">
+                <i class="fas fa-columns"></i> Split View
+            </button>
+            <button class="view-btn" data-view="gallery">
+                <i class="fas fa-th"></i> Gallery Only
+            </button>
+            <button class="view-btn" data-view="map">
+                <i class="fas fa-map"></i> Map Only
+            </button>
+        </div>
+
+        <!-- Content Wrapper -->
+        <div class="content-wrapper" id="contentWrapper">
+            <!-- Gallery Container -->
+            <div class="gallery-container" id="galleryContainer">
+                <div class="results-info" id="resultsInfo" style="display: none;">
+                    <div class="results-count" id="resultsCount">0 results found</div>
+                    <div class="results-count" id="geotaggedCount" style="font-size: 0.9375rem; font-weight: 500;">
+                        <i class="fas fa-map-marker-alt"></i> 0 geotagged
+                    </div>
+                </div>
+                
+                <div id="gallery" class="gallery"></div>
+            </div>
+
+            <!-- Map Container -->
+            <div class="map-container" id="mapContainer">
+                <div class="map-header">
+                    <i class="fas fa-map-marked-alt"></i>
+                    Geographic Distribution
+                </div>
+                <div id="map"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal()">
+                <i class="fas fa-times"></i>
+            </button>
+            <img class="modal-media" id="modalMedia" src="" alt="">
+            <div class="modal-body">
+                <h2 class="modal-title" id="modalTitle"></h2>
+                
+                <div class="modal-meta-grid">
+                    <div class="modal-meta-item">
+                        <div class="modal-meta-label">File Type</div>
+                        <div class="modal-meta-value" id="modalFileType"></div>
+                    </div>
+                    <div class="modal-meta-item">
+                        <div class="modal-meta-label">File Size</div>
+                        <div class="modal-meta-value" id="modalFileSize"></div>
+                    </div>
+                    <div class="modal-meta-item">
+                        <div class="modal-meta-label">Uploaded</div>
+                        <div class="modal-meta-value" id="modalUploadDate"></div>
+                    </div>
+                    <div class="modal-meta-item">
+                        <div class="modal-meta-label">Dimensions</div>
+                        <div class="modal-meta-value" id="modalDimensions"></div>
+                    </div>
+                </div>
+
+                <div class="modal-section" id="depictsSection" style="display: none;">
+                    <h3 class="modal-section-title">
+                        <i class="fas fa-tags"></i>
+                        Depicts
+                    </h3>
+                    <div class="modal-section-content" id="modalDepicts"></div>
+                </div>
+
+                <div class="modal-section" id="coordinatesSection" style="display: none;">
+                    <h3 class="modal-section-title">
+                        <i class="fas fa-map-marker-alt"></i>
+                        Location
+                    </h3>
+                    <div class="modal-section-content" id="modalCoordinates"></div>
+                </div>
+
+                <div class="modal-actions">
+                    <a class="modal-btn modal-btn-primary" id="modalDownload" href="" target="_blank" download>
+                        <i class="fas fa-download"></i>
+                        Download
+                    </a>
+                    <a class="modal-btn modal-btn-secondary" id="modalCommonsLink" href="" target="_blank">
+                        <i class="fas fa-external-link-alt"></i>
+                        View on Commons
+                    </a>
+                    <button class="modal-btn modal-btn-secondary" id="modalShowMap" style="display: none;" onclick="showOnMap()">
+                        <i class="fas fa-map"></i>
+                        Show on Map
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // Global Variables
+        let allResults = [];
+        let currentResults = [];
+        let map = null;
+        let markers = [];
+        let currentView = 'split';
+        let currentModalItem = null;
+
+        // Initialize Map
+        function initMap() {
+            if (!map) {
+                map = L.map('map').setView([20, 0], 2);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors',
+                    maxZoom: 18
+                }).addTo(map);
+            }
+        }
+
+        // Format File Size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        // Format Date
+        function formatDate(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleDateString('en-US', { 
+                year: 'numeric', 
+                month: 'short', 
+                day: 'numeric' 
+            });
+        }
+
+        // Get File Type Icon
+        function getFileTypeIcon(mime) {
+            if (mime.startsWith('image/')) return 'fa-image';
+            if (mime.startsWith('video/')) return 'fa-video';
+            if (mime.startsWith('audio/')) return 'fa-music';
+            return 'fa-file';
+        }
+
+        // Determine File Type Category
+        function getFileTypeCategory(mime) {
+            if (mime.startsWith('image/')) return 'image';
+            if (mime.startsWith('video/')) return 'video';
+            if (mime.startsWith('audio/')) return 'audio';
+            return 'other';
+        }
+
+        // Show Loading State
+        function showLoading() {
+            const gallery = document.getElementById('gallery');
+            gallery.innerHTML = `
+                <div class="loading" style="grid-column: 1/-1;">
+                    <div class="spinner"></div>
+                    <p class="loading-text">Searching Wikimedia Commons...</p>
+                </div>
+            `;
+            document.getElementById('resultsInfo').style.display = 'none';
+        }
+
+        // Show Empty State
+        function showEmptyState(message) {
+            const gallery = document.getElementById('gallery');
+            gallery.innerHTML = `
+                <div class="empty-state" style="grid-column: 1/-1;">
+                    <div class="empty-state-icon">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <h3 class="empty-state-title">No Results Found</h3>
+                    <p class="empty-state-text">${message}</p>
+                </div>
+            `;
+            document.getElementById('resultsInfo').style.display = 'none';
+        }
+
+        // Fetch Depicts Data (P180)
+        async function fetchDepicts(filename) {
+            try {
+                const url = `https://commons.wikimedia.org/w/api.php?action=wbgetentities&sites=commonswiki&titles=File:${encodeURIComponent(filename)}&props=claims&format=json&origin=*`;
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                const entities = data.entities;
+                if (!entities) return [];
+                
+                const entity = Object.values(entities)[0];
+                if (!entity || !entity.claims || !entity.claims.P180) return [];
+                
+                const depicts = entity.claims.P180;
+                const depictLabels = [];
+                
+                for (const depict of depicts) {
+                    if (depict.mainsnak && depict.mainsnak.datavalue) {
+                        const qid = depict.mainsnak.datavalue.value.id;
+                        const label = await fetchWikidataLabel(qid);
+                        if (label) depictLabels.push(label);
+                    }
+                }
+                
+                return depictLabels;
+            } catch (error) {
+                console.error('Error fetching depicts:', error);
+                return [];
+            }
+        }
+
+        // Fetch Wikidata Label
+        async function fetchWikidataLabel(qid) {
+            try {
+                const url = `https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`;
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.entities && data.entities[qid] && data.entities[qid].labels && data.entities[qid].labels.en) {
+                    return data.entities[qid].labels.en.value;
+                }
+                return null;
+            } catch (error) {
+                console.error('Error fetching Wikidata label:', error);
+                return null;
+            }
+        }
+
+        // Search Wikimedia Commons
+        async function searchCommons() {
+            const searchTerm = document.getElementById('searchInput').value.trim();
+
+            if (!searchTerm) {
+                showEmptyState('Please enter a search term to begin');
+                return;
+            }
+
+            showLoading();
+            clearMarkers();
+            allResults = [];
+
+            const MAX_RESULTS = 10000;
+            const CHUNK_SIZE = 500; // max allowed per request
+            let gsroffset = '';
+
+            try {
+                while (allResults.length < MAX_RESULTS) {
+                    // Search in File namespace (ns=6) to get actual media files
+                    let url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(searchTerm)}&gsrnamespace=6&gsrlimit=${CHUNK_SIZE}&prop=imageinfo|coordinates&iiprop=url|size|mime|timestamp|extmetadata&iipropwidth=300&format=json&origin=*`;
+
+                    if (gsroffset) {
+                        url += `&gsroffset=${gsroffset}`;
+                    }
+
+                    const response = await fetch(url);
+                    const data = await response.json();
+
+                    if (!data.query || !data.query.pages) {
+                        if (allResults.length === 0) {
+                            showEmptyState('No files found matching your search. Try different keywords.');
+                        }
+                        break;
+                    }
+
+                    const pages = Object.values(data.query.pages);
+
+                    // Process each result
+                    for (const page of pages) {
+                        if (page.imageinfo && page.imageinfo.length > 0) {
+                            const info = page.imageinfo[0];
+                            const item = {
+                                pageid: page.pageid,
+                                title: page.title.replace('File:', ''),
+                                url: info.url,
+                                thumburl: info.thumburl || info.url,
+                                mime: info.mime,
+                                size: info.size,
+                                width: info.width,
+                                height: info.height,
+                                timestamp: info.timestamp,
+                                coordinates: page.coordinates ? page.coordinates[0] : null,
+                                depicts: [],
+                                extmetadata: info.extmetadata || {}
+                            };
+
+                            allResults.push(item);
+                        }
+                    }
+
+                    // Check for continuation
+                    if (data.continue && data.continue.gsroffset) {
+                        gsroffset = data.continue.gsroffset;
+                    } else {
+                        break; // No more results
+                    }
+                }
+
+                // Limit to MAX_RESULTS
+                allResults = allResults.slice(0, MAX_RESULTS);
+
+                if (allResults.length === 0) {
+                    showEmptyState('No files found matching your search. Try different keywords.');
+                    return;
+                }
+
+                // Fetch depicts for all results (limit to first 30 for performance)
+                const depictsPromises = allResults.slice(0, 30).map(async (item) => {
+                    item.depicts = await fetchDepicts(item.title);
+                });
+
+                await Promise.all(depictsPromises);
+
+                // Apply filters and sorting
+                applyFiltersAndSort();
+
+            } catch (error) {
+                console.error('Search error:', error);
+                showEmptyState('An error occurred while searching. Please try again.');
+            }
+        }
+
+        // Apply Filters and Sorting
+        function applyFiltersAndSort() {
+            const fileType = document.getElementById('fileTypeFilter').value;
+            const sortOrder = document.getElementById('sortOrder').value;
+
+            // Filter by file type
+            currentResults = allResults.filter(item => {
+                if (fileType === 'all') return true;
+                return getFileTypeCategory(item.mime) === fileType;
+            });
+
+            // Sort results
+            currentResults.sort((a, b) => {
+                switch (sortOrder) {
+                    case 'newest':
+                        return new Date(b.timestamp) - new Date(a.timestamp);
+                    case 'oldest':
+                        return new Date(a.timestamp) - new Date(b.timestamp);
+                    case 'largest':
+                        return b.size - a.size;
+                    case 'smallest':
+                        return a.size - b.size;
+                    default:
+                        return 0;
+                }
+            });
+
+            displayResults();
+        }
+
+        // Display Results
+        function displayResults() {
+            const gallery = document.getElementById('gallery');
+            const resultsInfo = document.getElementById('resultsInfo');
+            const resultsCount = document.getElementById('resultsCount');
+            const geotaggedCount = document.getElementById('geotaggedCount');
+
+            if (currentResults.length === 0) {
+                showEmptyState('No files match the selected filters. Try adjusting your search.');
+                return;
+            }
+
+            // Update results info
+            const geotagged = currentResults.filter(item => item.coordinates).length;
+            resultsCount.textContent = `${currentResults.length} result${currentResults.length !== 1 ? 's' : ''} found`;
+            geotaggedCount.innerHTML = `<i class="fas fa-map-marker-alt"></i> ${geotagged} geotagged`;
+            resultsInfo.style.display = 'flex';
+
+            // Render gallery items
+            gallery.innerHTML = currentResults.map(item => `
+                <div class="gallery-item" onclick="openModal(${item.pageid})">
+                    <img class="gallery-item-image" 
+                         src="${item.thumburl}" 
+                         alt="${item.title}"
+                         loading="lazy"
+                         onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22280%22 height=%22220%22%3E%3Crect fill=%22%23e5e7eb%22 width=%22280%22 height=%22220%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22Arial%22 font-size=%2216%22 fill=%22%239ca3af%22%3ENo Preview%3C/text%3E%3C/svg%3E'">
+                    <div class="gallery-item-content">
+                        <div class="gallery-item-title">${item.title}</div>
+                        <div class="gallery-item-meta">
+                            <span class="meta-badge">
+                                <i class="fas ${getFileTypeIcon(item.mime)}"></i>
+                                ${getFileTypeCategory(item.mime).toUpperCase()}
+                            </span>
+                            <span class="meta-badge">
+                                <i class="fas fa-weight-hanging"></i>
+                                ${formatFileSize(item.size)}
+                            </span>
+                            ${item.coordinates ? '<span class="meta-badge"><i class="fas fa-map-marker-alt"></i> GPS</span>' : ''}
+                        </div>
+                        ${item.depicts.length > 0 ? `
+                            <div class="depicts-list">
+                                <i class="fas fa-tags"></i> ${item.depicts.join(', ')}
+                            </div>
+                        ` : ''}
+                        <button class="view-details-btn">
+                            <i class="fas fa-eye"></i> View Details
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            // Update map
+            updateMap();
+        }
+
+        // Clear Map Markers
+        function clearMarkers() {
+            if (markers.length > 0) {
+                markers.forEach(marker => map.removeLayer(marker));
+                markers = [];
+            }
+        }
+
+        // Update Map
+        function updateMap() {
+            if (!map) initMap();
+            
+            clearMarkers();
+
+            const geotaggedResults = currentResults.filter(item => item.coordinates);
+
+            if (geotaggedResults.length === 0) {
+                map.setView([20, 0], 2);
+                return;
+            }
+
+            const bounds = [];
+
+            geotaggedResults.forEach(item => {
+                const lat = item.coordinates.lat;
+                const lon = item.coordinates.lon;
+                
+                const marker = L.marker([lat, lon]).addTo(map);
+                
+                marker.bindPopup(`
+                    <div>
+                        <img class="map-popup-thumb" src="${item.thumburl}" alt="${item.title}">
+                        <div class="map-popup-title">${item.title}</div>
+                        <div class="map-popup-coords">${lat.toFixed(4)}, ${lon.toFixed(4)}</div>
+                    </div>
+                `);
+
+                marker.on('click', () => {
+                    openModal(item.pageid);
+                });
+
+                markers.push(marker);
+                bounds.push([lat, lon]);
+            });
+
+            if (bounds.length > 0) {
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        // Open Modal
+        function openModal(pageid) {
+            const item = currentResults.find(r => r.pageid === pageid);
+            if (!item) return;
+
+            currentModalItem = item;
+
+            const modal = document.getElementById('modal');
+            const modalMedia = document.getElementById('modalMedia');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalFileType = document.getElementById('modalFileType');
+            const modalFileSize = document.getElementById('modalFileSize');
+            const modalUploadDate = document.getElementById('modalUploadDate');
+            const modalDimensions = document.getElementById('modalDimensions');
+            const modalDepicts = document.getElementById('modalDepicts');
+            const depictsSection = document.getElementById('depictsSection');
+            const modalCoordinates = document.getElementById('modalCoordinates');
+            const coordinatesSection = document.getElementById('coordinatesSection');
+            const modalDownload = document.getElementById('modalDownload');
+            const modalCommonsLink = document.getElementById('modalCommonsLink');
+            const modalShowMap = document.getElementById('modalShowMap');
+
+            // Set media
+            if (item.mime.startsWith('video/')) {
+                modalMedia.outerHTML = `<video class="modal-media" id="modalMedia" controls><source src="${item.url}" type="${item.mime}">Your browser does not support video.</video>`;
+            } else if (item.mime.startsWith('audio/')) {
+                modalMedia.outerHTML = `<audio class="modal-media" id="modalMedia" controls style="width: 100%;"><source src="${item.url}" type="${item.mime}">Your browser does not support audio.</audio>`;
+            } else {
+                modalMedia.src = item.url;
+            }
+
+            modalTitle.textContent = item.title;
+            modalFileType.textContent = getFileTypeCategory(item.mime).toUpperCase();
+            modalFileSize.textContent = formatFileSize(item.size);
+            modalUploadDate.textContent = formatDate(item.timestamp);
+            modalDimensions.textContent = item.width && item.height ? `${item.width} × ${item.height} px` : 'N/A';
+
+            // Depicts
+            if (item.depicts.length > 0) {
+                modalDepicts.textContent = item.depicts.join(', ');
+                depictsSection.style.display = 'block';
+            } else {
+                depictsSection.style.display = 'none';
+            }
+
+            // Coordinates
+            if (item.coordinates) {
+                modalCoordinates.textContent = `${item.coordinates.lat.toFixed(6)}, ${item.coordinates.lon.toFixed(6)}`;
+                coordinatesSection.style.display = 'block';
+                modalShowMap.style.display = 'inline-flex';
+            } else {
+                coordinatesSection.style.display = 'none';
+                modalShowMap.style.display = 'none';
+            }
+
+            // Links
+            modalDownload.href = item.url;
+            modalCommonsLink.href = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(item.title)}`;
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        // Close Modal
+        function closeModal() {
+            const modal = document.getElementById('modal');
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+            currentModalItem = null;
+        }
+
+        // Show on Map
+        function showOnMap() {
+            if (!currentModalItem || !currentModalItem.coordinates) return;
+
+            closeModal();
+
+            // Switch to split or map view
+            if (currentView === 'gallery') {
+                switchView('split');
+            }
+
+            // Center map on coordinates
+            map.setView([currentModalItem.coordinates.lat, currentModalItem.coordinates.lon], 12);
+
+            // Find and open the marker popup
+            const marker = markers.find(m => {
+                const pos = m.getLatLng();
+                return pos.lat === currentModalItem.coordinates.lat && pos.lon === currentModalItem.coordinates.lon;
+            });
+
+            if (marker) {
+                marker.openPopup();
+            }
+
+            // Scroll to map
+            document.getElementById('mapContainer').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Switch View
+        function switchView(view) {
+            currentView = view;
+
+            const contentWrapper = document.getElementById('contentWrapper');
+            const galleryContainer = document.getElementById('galleryContainer');
+            const mapContainer = document.getElementById('mapContainer');
+            
+            // Update button states
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.view === view);
+            });
+
+            switch (view) {
+                case 'split':
+                    contentWrapper.style.display = 'flex';
+                    galleryContainer.style.display = 'block';
+                    mapContainer.style.display = 'block';
+                    break;
+                case 'gallery':
+                    contentWrapper.style.display = 'block';
+                    galleryContainer.style.display = 'block';
+                    mapContainer.style.display = 'none';
+                    break;
+                case 'map':
+                    contentWrapper.style.display = 'block';
+                    galleryContainer.style.display = 'none';
+                    mapContainer.style.display = 'block';
+                    mapContainer.style.width = '100%';
+                    break;
+            }
+
+            // Invalidate map size after view change
+            if (map && (view === 'split' || view === 'map')) {
+                setTimeout(() => map.invalidateSize(), 100);
+            }
+        }
+
+        // Event Listeners
+        document.getElementById('searchBtn').addEventListener('click', searchCommons);
+
+        document.getElementById('searchInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') searchCommons();
+        });
+
+        document.getElementById('fileTypeFilter').addEventListener('change', applyFiltersAndSort);
+        document.getElementById('sortOrder').addEventListener('change', applyFiltersAndSort);
+
+        document.querySelectorAll('.view-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchView(btn.dataset.view));
+        });
+
+        // Close modal on outside click
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target.id === 'modal') closeModal();
+        });
+
+        // Close modal on Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        // Initialize
+        window.addEventListener('load', () => {
+            initMap();
+            searchCommons(); // Auto-search "nature" on load
+        });
+        // ==== Contributors Panel (Fixed & No Errors) ====
+const contribBtn = document.getElementById('contributorsBtn');
+const contribPanel = document.getElementById('contributorsPanel');
+const contribClose = document.getElementById('contributorsClose');
+
+if (contribBtn && contribPanel) {
+    contribBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        contribPanel.classList.toggle('active');
+    });
+
+    contribClose.addEventListener('click', () => {
+        contribPanel.classList.remove('active');
+    });
+
+    // Close when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!contribBtn.contains(e.target) && !contribPanel.contains(e.target)) {
+            contribPanel.classList.remove('active');
+        }
+    });
+}
+    </script>
+</body>
+</html>
